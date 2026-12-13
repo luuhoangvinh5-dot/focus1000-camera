@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#020617">
+  <title>Focus1000 · Camera AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#020617;color:#e2e8f0}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#172554 0,#0b1220 42%,#020617 100%);padding:24px;display:flex;align-items:center;justify-content:center}.app{width:min(100%,760px);border:1px solid #263449;background:rgba(15,23,42,.92);border-radius:28px;overflow:hidden;box-shadow:0 24px 80px #0008}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #263449}.brand{font-weight:800;letter-spacing:-.04em}.sub{font-size:11px;color:#94a3b8;margin-top:4px}.pill{font-size:10px;font-weight:800;border-radius:999px;padding:8px 11px;background:#1e293b;color:#94a3b8}.pill.good{background:#064e3b;color:#6ee7b7}.pill.warn{background:#713f12;color:#fde68a}.stage{position:relative;margin:20px;aspect-ratio:16/10;min-height:260px;border:1px solid #334155;border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#1e293b,#020617 75%)}video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;transform:scaleX(-1)}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}.camera-icon{width:64px;height:64px;border-radius:20px;background:#1e293b;display:grid;place-items:center;font-size:28px}.placeholder h2{font-size:18px;margin:16px 0 6px}.placeholder p{font-size:12px;color:#94a3b8;line-height:1.7;max-width:380px;margin:0}.actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;padding:0 20px 20px}button{border:0;border-radius:13px;padding:12px 18px;font:700 12px Inter;cursor:pointer;transition:.15s}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#fff;color:#0f172a}.primary:hover{background:#e2e8f0}.secondary{background:#1e293b;color:#cbd5e1;border:1px solid #334155}.secondary:hover{background:#334155}.info{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px 20px}.info>div{padding:14px;border-radius:16px;border:1px solid #263449;background:#0b1220}.label{font-size:10px;color:#94a3b8}.value{font-size:13px;font-weight:700;margin-top:6px}.privacy{padding:15px 24px;border-top:1px solid #263449;color:#64748b;font-size:10px;line-height:1.6}.face-box{position:absolute;border:2px solid #34d399;border-radius:14px;box-shadow:0 0 0 9999px #02061722}.note{margin:0 20px 18px;border:1px solid #334155;border-radius:14px;padding:12px 14px;color:#94a3b8;font-size:11px;line-height:1.6}.note.error{border-color:#7f1d1d;color:#fda4af;background:#450a0a55}.hidden{display:none!important}@media(max-width:560px){body{padding:10px}.top{padding:16px}.stage{margin:12px;min-height:235px}.info{padding:0 12px 14px}.actions{padding:0 12px 14px}.privacy{padding:12px 16px}}
+      html:not(.dark){color-scheme:light;background:#fff;color:#0f172a}html:not(.dark) body{background:#f8fafc}html:not(.dark) .app{background:#fff;border-color:#e2e8f0;box-shadow:0 12px 40px #0f172a12}html:not(.dark) .top,html:not(.dark) .privacy{border-color:#e2e8f0}html:not(.dark) .stage,html:not(.dark) .info>div{background:#f8fafc;border-color:#e2e8f0}html:not(.dark) .camera-icon,html:not(.dark) .secondary,html:not(.dark) .pill{background:#e2e8f0;color:#334155;border-color:#cbd5e1}html:not(.dark) .primary{background:#6366f1;color:#fff}html:not(.dark) .sub,html:not(.dark) .label,html:not(.dark) .placeholder p,html:not(.dark) .note{color:#475569}html:not(.dark) .note{border-color:#cbd5e1}html:not(.dark) .pill.good{background:#dcfce7;color:#15803d}html:not(.dark) .pill.warn{background:#fef3c7;color:#92400e}html:not(.dark) .note.error{background:#fff1f2;color:#be123c}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div><div class="brand">FOCUS1000 <span style="color:#818cf8">/ CAMERA AI</span></div><div class="sub">Nhận diện hiện diện · Xử lý trực tiếp trên thiết bị</div></div>
+      <span id="status" class="pill">Chưa bật camera</span>
+    </header>
+    <div class="stage">
+      <video id="video" autoplay playsinline muted class="hidden"></video>
+      <canvas id="overlay"></canvas>
+      <div id="placeholder" class="placeholder">
+        <div class="camera-icon">◉</div>
+        <h2>Bật camera để bắt đầu</h2>
+        <p>Cho phép trình duyệt truy cập webcam. Camera chỉ được sử dụng để xác định có khuôn mặt trước thiết bị hay không; video không được tải lên.</p>
+      </div>
+    </div>
+    <div id="message" class="note">Hãy mở trang này từ nút “Mở Camera AI” trong Focus1000 để liên kết an toàn với phiên học đang chạy.</div>
+    <div class="actions">
+      <button id="start" class="primary">Bật camera và bắt đầu nhận diện</button>
+      <button id="stop" class="secondary" disabled>Dừng camera</button>
+      <button id="scan" class="secondary" disabled>Kiểm tra ngay</button>
+    </div>
+    <section class="info">
+      <div><div class="label">Phương thức nhận diện</div><div id="method" class="value">Đang chờ</div></div>
+      <div><div class="label">Kết quả hiện tại</div><div id="presence" class="value">Chưa kiểm tra</div></div>
+    </section>
+    <footer class="privacy">Quyền riêng tư: hình ảnh webcam chỉ nằm trong tab này. Hình ảnh xem trực tiếp và trạng thái hiện diện được truyền qua postMessage đến cửa sổ Focus1000; không lưu ảnh hoặc video lên Google Sheets.</footer>
+  </main>
+<script>
+(() => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const sessionKey = params.get('f1000key') || '';
+  const parentOrigin = params.get('parentOrigin') || '';
+  document.documentElement.classList.toggle('dark', params.get('theme') === 'dark');
+  window.addEventListener('message', event => {
+    if (event.source === window.opener && event.origin === parentOrigin && event.data && event.data.channel === 'FOCUS1000_THEME') {
+      document.documentElement.classList.toggle('dark', event.data.theme === 'dark');
+    }
+  });
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('overlay');
+  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  const statusEl = document.getElementById('status');
+  const messageEl = document.getElementById('message');
+  const methodEl = document.getElementById('method');
+  const presenceEl = document.getElementById('presence');
+  const startBtn = document.getElementById('start');
+  const stopBtn = document.getElementById('stop');
+  const scanBtn = document.getElementById('scan');
+  let stream = null;
+  let detector = null;
+  let nativeDetector = null;
+  let method = 'Canvas skin-region fallback';
+  let faceFound = false;
+  let loopId = null;
+  let previewId = null;
+  const previewCanvas = document.createElement("canvas");
+  const previewCtx = previewCanvas.getContext("2d");
+  function sendPreview() {
+    if (!stream || video.readyState < 2 || !video.videoWidth) return;
+    if (!window.opener || window.opener.closed) { stopCamera(); return; }
+    previewCanvas.width = 480; previewCanvas.height = Math.round(480 * video.videoHeight / video.videoWidth);
+    previewCtx.setTransform(-1,0,0,1,480,0);
+    previewCtx.drawImage(video,0,0,480,previewCanvas.height);
+    previewCtx.setTransform(1,0,0,1,0,0);
+    previewCtx.strokeStyle = faceFound ? "#34d399" : "#f59e0b"; previewCtx.lineWidth = 3; previewCtx.strokeRect(2,2,476,previewCanvas.height-4);
+    post("preview", {image:previewCanvas.toDataURL("image/jpeg",0.65)});
+  }
+  let busy = false;
+  let lastSentAt = 0;
+  let mediaPipeFaceCount = 0;
+  let mediaPipeDetections = [];
+
+  function post(type, payload) {
+    if (!sessionKey || !window.opener || window.opener.closed || !parentOrigin) return;
+    window.opener.postMessage(Object.assign({channel:'FOCUS1000_CAMERA', type, sessionKey}, payload || {}), parentOrigin);
+  }
+  function setStatus(text, state) {
+    statusEl.textContent = text;
+    statusEl.className = 'pill' + (state ? ' ' + state : '');
+  }
+  function showMessage(text, error) {
+    messageEl.textContent = text;
+    messageEl.className = 'note' + (error ? ' error' : '');
+  }
+  function fitCanvas() {
+    const rect = video.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(rect.width * ratio));
+    canvas.height = Math.max(1, Math.round(rect.height * ratio));
+  }
+  async function initDetector() {
+    detector = null;
+    nativeDetector = null;
+    method = 'Canvas skin-region fallback';
+    if (typeof window.FaceDetection === 'function') {
+      try {
+        const mp = new window.FaceDetection({locateFile:file => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`});
+        mp.setOptions({model:'short', minDetectionConfidence:.55});
+        mp.onResults(results => {
+          mediaPipeDetections = Array.isArray(results && results.detections) ? results.detections : [];
+          mediaPipeFaceCount = mediaPipeDetections.length;
+        });
+        if (typeof mp.initialize === 'function') await mp.initialize();
+        detector = mp;
+        method = 'MediaPipe Face Detection';
+        return;
+      } catch (e) { detector = null; }
+    }
+    if ('FaceDetector' in window) {
+      try {
+        nativeDetector = new window.FaceDetector({fastMode:true, maxDetectedFaces:5});
+        method = 'Browser FaceDetector';
+      } catch (e) { nativeDetector = null; }
+    }
+  }
+  function canvasFallback() {
+    try {
+      const w=160,h=120;
+      const small=document.createElement('canvas'); small.width=w; small.height=h;
+      const c=small.getContext('2d',{willReadFrequently:true}); c.drawImage(video,0,0,w,h);
+      const pixels=c.getImageData(0,0,w,h).data;
+      let skin=0,total=0;
+      for(let y=10;y<108;y+=2) for(let x=22;x<138;x+=2){
+        const dx=(x-80)/58,dy=(y-56)/52;if(dx*dx+dy*dy>1)continue;
+        const k=(y*w+x)*4,r=pixels[k],g=pixels[k+1],b=pixels[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);total++;
+        if(r>95&&g>35&&b>15&&mx-mn>15&&r>g&&r>b&&Math.abs(r-g)>15&&(r-g)>(g-b)*.9)skin++;
+      }
+      return total>0&&skin/total>.14;
+    } catch(e){ return false; }
+  }
+  function updateFaceBox(detections) {
+    fitCanvas(); ctx.clearRect(0,0,canvas.width,canvas.height);
+    if (!detections || !detections.length) return;
+    const box=detections[0].boundingBox || (detections[0].locationData && detections[0].locationData.relativeBoundingBox);
+    if (!box) return;
+    const x=((typeof box.xCenter === 'number' ? box.xCenter-box.width/2 : box.xMin || 0))*canvas.width;
+    const y=((typeof box.yCenter === 'number' ? box.yCenter-box.height/2 : box.yMin || 0))*canvas.height;
+    const w=box.width*canvas.width,h=box.height*canvas.height;
+    ctx.strokeStyle='#34d399';ctx.lineWidth=3;ctx.strokeRect(x,y,w,h);
+  }
+  async function detectOnce(requestId) {
+    if (busy) { if(requestId) post('scan-result',{requestId,faceFound}); return faceFound; }
+    if (!stream || video.readyState < 2) { if(requestId) post('scan-result',{requestId,faceFound:false}); return false; }
+    busy=true;
+    try {
+      let found=false, detections=[];
+      if (detector) {
+        mediaPipeFaceCount = 0;
+        mediaPipeDetections = [];
+        await detector.send({image:video});
+        detections = mediaPipeDetections;
+        found = mediaPipeFaceCount > 0;
+      } else if (nativeDetector) {
+        detections=await nativeDetector.detect(video);
+        found=detections.length>0;
+      } else {
+        found=canvasFallback();
+      }
+      faceFound=Boolean(found);
+      updateFaceBox(detections);
+      presenceEl.textContent=faceFound?'Đã phát hiện khuôn mặt':'Không phát hiện khuôn mặt';
+      presenceEl.style.color=faceFound?'#6ee7b7':'#fda4af';
+      setStatus(faceFound?'Đã nhận diện':'Không thấy khuôn mặt',faceFound?'good':'warn');
+      if (requestId) post('scan-result',{requestId,faceFound,method});
+      if (Date.now()-lastSentAt>900) { post('presence',{faceFound,method,at:Date.now()}); lastSentAt=Date.now(); }
+      return faceFound;
+    } catch(e) {
+      if (detector) { detector=null; await initDetector(); }
+      faceFound=canvasFallback();
+      presenceEl.textContent=faceFound?'Có thể có khuôn mặt':'Không phát hiện khuôn mặt';
+      setStatus(faceFound?'Đã nhận diện':'Đang dùng dự phòng',faceFound?'good':'warn');
+      if(requestId) post('scan-result',{requestId,faceFound,method});
+      return faceFound;
+    } finally { busy=false; }
+  }
+  async function startCamera() {
+    if (!sessionKey || !parentOrigin || !window.opener) {
+      showMessage('Không có liên kết phiên Focus1000 hợp lệ. Hãy đóng tab này và mở Camera AI từ nút trong ứng dụng.', true);
+      return;
+    }
+    startBtn.disabled=true;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ webcam trong ngữ cảnh này. Hãy dùng HTTPS và Chrome/Edge phiên bản mới.');
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:540}},audio:false});
+      video.srcObject=stream;
+      video.classList.remove('hidden');
+      document.getElementById('placeholder').classList.add('hidden');
+      await video.play();
+      await initDetector();
+      methodEl.textContent=method;
+      stopBtn.disabled=false;scanBtn.disabled=false;
+      setStatus('Camera đang hoạt động','good');
+      showMessage('Camera đã bật. Giữ khuôn mặt trong khung hình; cửa sổ Focus1000 sẽ tự cập nhật trạng thái hiện diện.');
+      post('camera-started',{method});
+      await detectOnce();
+      loopId=window.setInterval(()=>{ detectOnce(); },900);
+      previewId = setInterval(sendPreview, 180);
+    } catch(e) {
+      startBtn.disabled=false;
+      const reason=e && e.name==='NotFoundError'?'Không tìm thấy webcam trên thiết bị.':e && (e.name==='NotAllowedError'||e.name==='PermissionDeniedError'||e.name==='SecurityError')?'Bạn đã chặn quyền camera. Hãy cấp quyền camera cho website trong biểu tượng ổ khóa cạnh thanh địa chỉ.':(e.message||'Không thể khởi động webcam.');
+      setStatus('Không mở được camera','warn');
+      showMessage(reason,true);
+      post('camera-error',{message:reason,errorName:e && e.name || 'CameraError'});
+    }
+  }
+  function stopCamera() {
+    if(previewId) clearInterval(previewId); previewId=null;
+    if(loopId) clearInterval(loopId);loopId=null;
+    if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
+    video.srcObject=null;video.classList.add('hidden');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    document.getElementById('placeholder').classList.remove('hidden');
+    stopBtn.disabled=true;scanBtn.disabled=true;startBtn.disabled=false;
+    setStatus('Đã dừng camera','warn');
+    showMessage('Camera đã dừng. Bấm bật camera để tiếp tục xác thực.');
+    post('camera-stopped');
+  }
+  startBtn.addEventListener('click',startCamera);
+  stopBtn.addEventListener('click',stopCamera);
+  scanBtn.addEventListener('click',()=>detectOnce());
+  window.addEventListener('resize',fitCanvas);
+  window.addEventListener('message',event=>{
+    if(event.source!==window.opener || event.origin!==parentOrigin) return;
+    const data=event.data;
+    if(!data || data.channel!=='FOCUS1000_PARENT' || data.sessionKey!==sessionKey) return;
+    if(data.type==='scan-now') detectOnce(data.requestId);
+    if(data.type==='shutdown') stopCamera();
+  });
+  window.addEventListener('beforeunload',()=>{if(stream) stream.getTracks().forEach(track=>track.stop());post('camera-closed');});
+  if (window.opener && sessionKey && parentOrigin) post('camera-ready');
+  else showMessage('Trang này cần được mở từ Focus1000. Đóng tab rồi nhấn “Mở Camera AI” trong ứng dụng.',true);
+})();
+</script>
+</body>
+</html>
