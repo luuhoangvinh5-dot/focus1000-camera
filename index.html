@@ -11,6 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js"></script>
   <style>
     :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#020617;color:#e2e8f0}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#172554 0,#0b1220 42%,#020617 100%);padding:24px;display:flex;align-items:center;justify-content:center}.app{width:min(100%,760px);border:1px solid #263449;background:rgba(15,23,42,.92);border-radius:28px;overflow:hidden;box-shadow:0 24px 80px #0008}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #263449}.brand{font-weight:800;letter-spacing:-.04em}.sub{font-size:11px;color:#94a3b8;margin-top:4px}.pill{font-size:10px;font-weight:800;border-radius:999px;padding:8px 11px;background:#1e293b;color:#94a3b8}.pill.good{background:#064e3b;color:#6ee7b7}.pill.warn{background:#713f12;color:#fde68a}.stage{position:relative;margin:20px;aspect-ratio:16/10;min-height:260px;border:1px solid #334155;border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#1e293b,#020617 75%)}video{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;transform:scaleX(-1)}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}.camera-icon{width:64px;height:64px;border-radius:20px;background:#1e293b;display:grid;place-items:center;font-size:28px}.placeholder h2{font-size:18px;margin:16px 0 6px}.placeholder p{font-size:12px;color:#94a3b8;line-height:1.7;max-width:380px;margin:0}.actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;padding:0 20px 20px}button{border:0;border-radius:13px;padding:12px 18px;font:700 12px Inter;cursor:pointer;transition:.15s}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#fff;color:#0f172a}.primary:hover{background:#e2e8f0}.secondary{background:#1e293b;color:#cbd5e1;border:1px solid #334155}.secondary:hover{background:#334155}.info{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px 20px}.info>div{padding:14px;border-radius:16px;border:1px solid #263449;background:#0b1220}.label{font-size:10px;color:#94a3b8}.value{font-size:13px;font-weight:700;margin-top:6px}.privacy{padding:15px 24px;border-top:1px solid #263449;color:#64748b;font-size:10px;line-height:1.6}.face-box{position:absolute;border:2px solid #34d399;border-radius:14px;box-shadow:0 0 0 9999px #02061722}.note{margin:0 20px 18px;border:1px solid #334155;border-radius:14px;padding:12px 14px;color:#94a3b8;font-size:11px;line-height:1.6}.note.error{border-color:#7f1d1d;color:#fda4af;background:#450a0a55}.hidden{display:none!important}@media(max-width:560px){body{padding:10px}.top{padding:16px}.stage{margin:12px;min-height:235px}.info{padding:0 12px 14px}.actions{padding:0 12px 14px}.privacy{padding:12px 16px}}
+      html:not(.dark){color-scheme:light;background:#fff;color:#0f172a}html:not(.dark) body{background:#f8fafc}html:not(.dark) .app{background:#fff;border-color:#e2e8f0;box-shadow:0 12px 40px #0f172a12}html:not(.dark) .top,html:not(.dark) .privacy{border-color:#e2e8f0}html:not(.dark) .stage,html:not(.dark) .info>div{background:#f8fafc;border-color:#e2e8f0}html:not(.dark) .camera-icon,html:not(.dark) .secondary,html:not(.dark) .pill{background:#e2e8f0;color:#334155;border-color:#cbd5e1}html:not(.dark) .primary{background:#6366f1;color:#fff}html:not(.dark) .sub,html:not(.dark) .label,html:not(.dark) .placeholder p,html:not(.dark) .note{color:#475569}html:not(.dark) .note{border-color:#cbd5e1}html:not(.dark) .pill.good{background:#dcfce7;color:#15803d}html:not(.dark) .pill.warn{background:#fef3c7;color:#92400e}html:not(.dark) .note.error{background:#fff1f2;color:#be123c}
   </style>
 </head>
 <body>
@@ -38,7 +39,7 @@
       <div><div class="label">Phương thức nhận diện</div><div id="method" class="value">Đang chờ</div></div>
       <div><div class="label">Kết quả hiện tại</div><div id="presence" class="value">Chưa kiểm tra</div></div>
     </section>
-    <footer class="privacy">Quyền riêng tư: hình ảnh webcam chỉ nằm trong tab này. Chỉ trạng thái boolean “có khuôn mặt / không có khuôn mặt” được gửi về Focus1000 qua postMessage; không gửi ảnh, video hoặc dữ liệu sinh trắc học lên Google Sheets.</footer>
+    <footer class="privacy">Quyền riêng tư: hình ảnh webcam chỉ nằm trong tab này. Hình ảnh xem trực tiếp và trạng thái hiện diện được truyền qua postMessage đến cửa sổ Focus1000; không lưu ảnh hoặc video lên Google Sheets.</footer>
   </main>
 <script>
 (() => {
@@ -46,6 +47,12 @@
   const params = new URLSearchParams(location.search);
   const sessionKey = params.get('f1000key') || '';
   const parentOrigin = params.get('parentOrigin') || '';
+  document.documentElement.classList.toggle('dark', params.get('theme') === 'dark');
+  window.addEventListener('message', event => {
+    if (event.source === window.opener && event.origin === parentOrigin && event.data && event.data.channel === 'FOCUS1000_THEME') {
+      document.documentElement.classList.toggle('dark', event.data.theme === 'dark');
+    }
+  });
   const video = document.getElementById('video');
   const canvas = document.getElementById('overlay');
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
@@ -62,6 +69,19 @@
   let method = 'Canvas skin-region fallback';
   let faceFound = false;
   let loopId = null;
+  let previewId = null;
+  const previewCanvas = document.createElement("canvas");
+  const previewCtx = previewCanvas.getContext("2d");
+  function sendPreview() {
+    if (!stream || video.readyState < 2 || !video.videoWidth) return;
+    if (!window.opener || window.opener.closed) { stopCamera(); return; }
+    previewCanvas.width = 480; previewCanvas.height = Math.round(480 * video.videoHeight / video.videoWidth);
+    previewCtx.setTransform(-1,0,0,1,480,0);
+    previewCtx.drawImage(video,0,0,480,previewCanvas.height);
+    previewCtx.setTransform(1,0,0,1,0,0);
+    previewCtx.strokeStyle = faceFound ? "#34d399" : "#f59e0b"; previewCtx.lineWidth = 3; previewCtx.strokeRect(2,2,476,previewCanvas.height-4);
+    post("preview", {image:previewCanvas.toDataURL("image/jpeg",0.65)});
+  }
   let busy = false;
   let lastSentAt = 0;
   let mediaPipeFaceCount = 0;
@@ -190,7 +210,8 @@
       showMessage('Camera đã bật. Giữ khuôn mặt trong khung hình; cửa sổ Focus1000 sẽ tự cập nhật trạng thái hiện diện.');
       post('camera-started',{method});
       await detectOnce();
-      loopId=window.setInterval(()=>{ if(!document.hidden) detectOnce(); },900);
+      loopId=window.setInterval(()=>{ detectOnce(); },900);
+      previewId = setInterval(sendPreview, 180);
     } catch(e) {
       startBtn.disabled=false;
       const reason=e && e.name==='NotFoundError'?'Không tìm thấy webcam trên thiết bị.':e && (e.name==='NotAllowedError'||e.name==='PermissionDeniedError'||e.name==='SecurityError')?'Bạn đã chặn quyền camera. Hãy cấp quyền camera cho website trong biểu tượng ổ khóa cạnh thanh địa chỉ.':(e.message||'Không thể khởi động webcam.');
@@ -200,6 +221,7 @@
     }
   }
   function stopCamera() {
+    if(previewId) clearInterval(previewId); previewId=null;
     if(loopId) clearInterval(loopId);loopId=null;
     if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
     video.srcObject=null;video.classList.add('hidden');
