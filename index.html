@@ -69,31 +69,17 @@
   let method = 'Canvas skin-region fallback';
   let faceFound = false;
   let loopId = null;
-  let previewId = null;
-  const previewCanvas = document.createElement("canvas");
-  const previewCtx = previewCanvas.getContext("2d");
-  let previewPending = 0, previewSeq = 0, previewSentAt = 0, lastVideoTime = -1;
-  function sendPreview() {
-    if (!stream || video.readyState < 2 || !video.videoWidth) return;
-    if (!window.opener || window.opener.closed) { stopCamera(); return; }
-    if (previewPending && performance.now() - previewSentAt < 1000) return;
-    if (video.currentTime === lastVideoTime) return;
-    lastVideoTime = video.currentTime;
-    const w = 640, h = Math.round(w * video.videoHeight / video.videoWidth);
-    if (previewCanvas.width !== w || previewCanvas.height !== h) { previewCanvas.width=w; previewCanvas.height=h; }
-    previewCtx.setTransform(-1,0,0,1,w,0);
-    previewCtx.drawImage(video,0,0,w,h);
-    previewCtx.setTransform(1,0,0,1,0,0);
-    previewCtx.strokeStyle = faceFound ? '#34d399' : '#f59e0b';
-    previewCtx.lineWidth=3; previewCtx.strokeRect(2,2,w-4,h-4);
-    const seq=++previewSeq, activeStream=stream;
-    previewPending=seq; previewSentAt=performance.now();
-    previewCanvas.toBlob(blob => {
-      if (stream !== activeStream || previewPending !== seq) return;
-      if (!blob) { previewPending=0; return; }
-      post('preview-binary',{image:blob,seq});
-    }, 'image/jpeg', 0.72);
+  let rtc = null;
+  function closeRTC() { if (rtc) rtc.close(); rtc = null; }
+  async function startRTC() {
+    closeRTC();
+    const pc = rtc = new RTCPeerConnection({iceServers:[]});
+    pc.onicecandidate = e => { if (rtc === pc && e.candidate) post('rtc-ice',{candidate:e.candidate.toJSON()}); };
+    for (const track of stream.getVideoTracks()) pc.addTrack(track,stream);
+    await pc.setLocalDescription(await pc.createOffer());
+    if (rtc === pc) post('rtc-offer',{description:pc.localDescription.toJSON()});
   }
+  let remoteIce = [];
   let busy = false;
   let lastSentAt = 0;
   let mediaPipeFaceCount = 0;
@@ -210,7 +196,7 @@
     startBtn.disabled=true;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ webcam trong ngữ cảnh này. Hãy dùng HTTPS và Chrome/Edge phiên bản mới.');
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:540}},audio:false});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}},audio:false});
       video.srcObject=stream;
       video.classList.remove('hidden');
       document.getElementById('placeholder').classList.add('hidden');
@@ -223,7 +209,7 @@
       post('camera-started',{method});
       await detectOnce();
       loopId=window.setInterval(()=>{ detectOnce(); },900);
-      previewId = setInterval(sendPreview, 40);
+      startRTC().catch(e=>post('rtc-error',{message:e.message}));
     } catch(e) {
       startBtn.disabled=false;
       const reason=e && e.name==='NotFoundError'?'Không tìm thấy webcam trên thiết bị.':e && (e.name==='NotAllowedError'||e.name==='PermissionDeniedError'||e.name==='SecurityError')?'Bạn đã chặn quyền camera. Hãy cấp quyền camera cho website trong biểu tượng ổ khóa cạnh thanh địa chỉ.':(e.message||'Không thể khởi động webcam.');
@@ -233,7 +219,7 @@
     }
   }
   function stopCamera() {
-    if(previewId) clearInterval(previewId); previewId=null; previewPending=0; lastVideoTime=-1;
+    closeRTC(); remoteIce=[];
     if(loopId) clearInterval(loopId);loopId=null;
     if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
     video.srcObject=null;video.classList.add('hidden');
@@ -252,11 +238,12 @@
     if(event.source!==window.opener || event.origin!==parentOrigin) return;
     const data=event.data;
     if(!data || data.channel!=='FOCUS1000_PARENT' || data.sessionKey!==sessionKey) return;
-    if(data.type==='preview-ack' && data.seq===previewPending) previewPending=0;
+    if(data.type==='rtc-answer' && rtc) { const pc=rtc; pc.setRemoteDescription(data.description).then(async()=>{for(const candidate of remoteIce.splice(0)) await pc.addIceCandidate(candidate);}).catch(e=>post('rtc-error',{message:e.message})); }
+    if(data.type==='rtc-ice' && rtc) { if(rtc.remoteDescription) rtc.addIceCandidate(data.candidate).catch(()=>{}); else remoteIce.push(data.candidate); }
     if(data.type==='scan-now') detectOnce(data.requestId);
     if(data.type==='shutdown') stopCamera();
   });
-  window.addEventListener('beforeunload',()=>{if(stream) stream.getTracks().forEach(track=>track.stop());post('camera-closed');});
+  window.addEventListener('beforeunload',()=>{closeRTC();if(stream) stream.getTracks().forEach(track=>track.stop());post('camera-closed');});
   if (window.opener && sessionKey && parentOrigin) post('camera-ready');
   else showMessage('Trang này cần được mở từ Focus1000. Đóng tab rồi nhấn “Mở Camera AI” trong ứng dụng.',true);
 })();
